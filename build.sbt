@@ -16,7 +16,7 @@ val vziologging = "2.5.3"
 ThisBuild / organization := "org.bargsten"
 ThisBuild / organizationName := "Joachim Bargsten"
 
-ThisBuild / version := "0.2.1"
+ThisBuild / version := "0.3.0"
 
 lazy val root = project
   .in(file("."))

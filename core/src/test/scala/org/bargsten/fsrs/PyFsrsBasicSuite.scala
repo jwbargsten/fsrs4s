@@ -3,14 +3,15 @@ package org.bargsten.fsrs
 import org.scalatest.funsuite.AnyFunSuite
 import org.bargsten.fsrs.{Card, Parameters, Rating, Review, Scheduler, State}
 
-import java.time.{Clock, Instant, OffsetDateTime, ZoneOffset}
-import java.time.temporal.ChronoUnit
+import org.bargsten.fsrs.util.*
+
+import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 import scala.util.Random
 
 class PyFsrsBasicSuite extends AnyFunSuite {
-  val now = OffsetDateTime.of(2022, 11, 29, 12, 30, 0, 0, ZoneOffset.UTC)
-  given Clock = Clock.fixed(now.toInstant, ZoneOffset.UTC)
+  val now = Instant.parse("2022-11-29T12:30:00Z")
+  given Clock = Clock.fixed(now, ZoneOffset.UTC)
 
   val testRatings1 = List(
     Rating.Good,
@@ -36,7 +37,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     for (rating <- testRatings1) {
       val (updated, _) = scheduler.review(card, Review(rating, reviewTime))
-      intervals += ChronoUnit.DAYS.between(updated.lastReview.get, updated.due)
+      intervals += between(updated.lastReview.get, updated.due).toDays
       reviewTime = updated.due
       card = updated
     }
@@ -66,7 +67,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     var reviewTime = now
 
     for ((rating, ivl) <- ratings.zip(ivlHistory)) {
-      reviewTime = reviewTime.plusDays(ivl)
+      reviewTime = reviewTime.plus(ivl.days)
       val (updated, _) = scheduler.review(card, Review(rating, reviewTime))
       card = updated
     }
@@ -89,7 +90,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     for (rating <- testRatings1) {
       val (updated, _) = scheduler.review(card, Review(rating, reviewTime))
-      intervals += ChronoUnit.DAYS.between(updated.lastReview.get, updated.due)
+      intervals += between(updated.lastReview.get, updated.due).toDays
       reviewTime = updated.due
       card = updated
     }
@@ -135,7 +136,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
   test("good learning steps") {
     val scheduler = Scheduler(Parameters())
-    val createdAt = OffsetDateTime.now(ZoneOffset.UTC)
+    val createdAt = Instant.now()
     var card = Card(due = createdAt)
 
     assert(card.state == State.Learning)
@@ -144,18 +145,18 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c1, _) = scheduler.review(card, Review(Rating.Good, card.due))
     assert(c1.state == State.Learning)
     assert(c1.step == 1)
-    val secondsUntilDue1 = ChronoUnit.SECONDS.between(createdAt, c1.due)
+    val secondsUntilDue1 = between(createdAt, c1.due).toSeconds
     assert(secondsUntilDue1 >= 500 && secondsUntilDue1 <= 700) // ~10 minutes
 
     val (c2, _) = scheduler.review(c1, Review(Rating.Good, c1.due))
     assert(c2.state == State.Review)
-    val hoursUntilDue2 = ChronoUnit.HOURS.between(createdAt, c2.due)
+    val hoursUntilDue2 = between(createdAt, c2.due).toHours
     assert(hoursUntilDue2 >= 24)
   }
 
   test("again learning steps") {
     val scheduler = Scheduler(Parameters())
-    val createdAt = OffsetDateTime.now(ZoneOffset.UTC)
+    val createdAt = Instant.now()
     var card = Card(due = createdAt)
 
     assert(card.state == State.Learning)
@@ -164,13 +165,13 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c1, _) = scheduler.review(card, Review(Rating.Again, card.due))
     assert(c1.state == State.Learning)
     assert(c1.step == 0)
-    val secondsUntilDue = ChronoUnit.SECONDS.between(createdAt, c1.due)
+    val secondsUntilDue = between(createdAt, c1.due).toSeconds
     assert(secondsUntilDue >= 50 && secondsUntilDue <= 70) // ~1 minute
   }
 
   test("hard learning steps") {
     val scheduler = Scheduler(Parameters())
-    val createdAt = OffsetDateTime.now(ZoneOffset.UTC)
+    val createdAt = Instant.now()
     var card = Card(due = createdAt)
 
     assert(card.state == State.Learning)
@@ -179,13 +180,13 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c1, _) = scheduler.review(card, Review(Rating.Hard, card.due))
     assert(c1.state == State.Learning)
     assert(c1.step == 0)
-    val secondsUntilDue = ChronoUnit.SECONDS.between(createdAt, c1.due)
+    val secondsUntilDue = between(createdAt, c1.due).toSeconds
     assert(secondsUntilDue >= 320 && secondsUntilDue <= 340) // ~5.5 minutes (330 seconds)
   }
 
   test("easy learning steps") {
     val scheduler = Scheduler(Parameters())
-    val createdAt = OffsetDateTime.now(ZoneOffset.UTC)
+    val createdAt = Instant.now()
     var card = Card(due = createdAt)
 
     assert(card.state == State.Learning)
@@ -193,7 +194,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     val (c1, _) = scheduler.review(card, Review(Rating.Easy, card.due))
     assert(c1.state == State.Review)
-    val daysUntilDue = ChronoUnit.DAYS.between(createdAt, c1.due)
+    val daysUntilDue = between(createdAt, c1.due).toDays
     assert(daysUntilDue >= 1)
   }
 
@@ -208,13 +209,13 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val prevDue = c2.due
     val (c3, _) = scheduler.review(c2, Review(Rating.Good, c2.due))
     assert(c3.state == State.Review)
-    val hoursUntilDue = ChronoUnit.HOURS.between(prevDue, c3.due)
+    val hoursUntilDue = between(prevDue, c3.due).toHours
     assert(hoursUntilDue >= 24)
 
     val prevDue2 = c3.due
     val (c4, _) = scheduler.review(c3, Review(Rating.Again, c3.due))
     assert(c4.state == State.Relearning)
-    val minutesUntilDue = ChronoUnit.MINUTES.between(prevDue2, c4.due)
+    val minutesUntilDue = between(prevDue2, c4.due).toMinutes
     assert(minutesUntilDue == 10)
   }
 
@@ -230,18 +231,18 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c4, _) = scheduler.review(c3, Review(Rating.Again, c3.due))
     assert(c4.state == State.Relearning)
     assert(c4.step == 0)
-    assert(ChronoUnit.MINUTES.between(prevDue, c4.due) == 10)
+    assert(between(prevDue, c4.due).toMinutes == 10)
 
     val prevDue2 = c4.due
     val (c5, _) = scheduler.review(c4, Review(Rating.Again, c4.due))
     assert(c5.state == State.Relearning)
     assert(c5.step == 0)
-    assert(ChronoUnit.MINUTES.between(prevDue2, c5.due) == 10)
+    assert(between(prevDue2, c5.due).toMinutes == 10)
 
     val prevDue3 = c5.due
     val (c6, _) = scheduler.review(c5, Review(Rating.Good, c5.due))
     assert(c6.state == State.Review)
-    assert(ChronoUnit.HOURS.between(prevDue3, c6.due) >= 24)
+    assert(between(prevDue3, c6.due).toHours >= 24)
   }
 
   test("no learning steps") {
@@ -250,7 +251,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     val (c1, _) = scheduler.review(card, Review(Rating.Again))
     assert(c1.state == State.Review)
-    assert(ChronoUnit.DAYS.between(c1.lastReview.get, c1.due) >= 1)
+    assert(between(c1.lastReview.get, c1.due).toDays >= 1)
   }
 
   test("no relearning steps") {
@@ -265,7 +266,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     val (c3, _) = scheduler.review(c2, Review(Rating.Again, c2.due))
     assert(c3.state == State.Review)
-    assert(ChronoUnit.DAYS.between(c3.lastReview.get, c3.due) >= 1)
+    assert(between(c3.lastReview.get, c3.due).toDays >= 1)
   }
 
   test("one card multiple schedulers") {
@@ -277,7 +278,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val s0Relearning = Scheduler(Parameters(relearningSteps = List.empty))
 
     var card = Card()
-    val now = OffsetDateTime.now(ZoneOffset.UTC)
+    val now = Instant.now()
 
     // learning state tests
     val (c1, _) = s2Learning.review(card, Review(Rating.Good, now))
@@ -314,16 +315,16 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     var card = Card()
 
     val (c1, _) = scheduler.review(card, Review(Rating.Easy, card.due))
-    assert(ChronoUnit.DAYS.between(c1.lastReview.get, c1.due) <= maxInterval)
+    assert(between(c1.lastReview.get, c1.due).toDays <= maxInterval)
 
     val (c2, _) = scheduler.review(c1, Review(Rating.Good, c1.due))
-    assert(ChronoUnit.DAYS.between(c2.lastReview.get, c2.due) <= maxInterval)
+    assert(between(c2.lastReview.get, c2.due).toDays <= maxInterval)
 
     val (c3, _) = scheduler.review(c2, Review(Rating.Easy, c2.due))
-    assert(ChronoUnit.DAYS.between(c3.lastReview.get, c3.due) <= maxInterval)
+    assert(between(c3.lastReview.get, c3.due).toDays <= maxInterval)
 
     val (c4, _) = scheduler.review(c3, Review(Rating.Good, c3.due))
-    assert(ChronoUnit.DAYS.between(c4.lastReview.get, c4.due) <= maxInterval)
+    assert(between(c4.lastReview.get, c4.due).toDays <= maxInterval)
   }
 
   test("unique card ids") {
@@ -337,7 +338,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     var card = Card()
 
     for (_ <- 0 until 1000) {
-      val (updated, _) = scheduler.review(card, Review(Rating.Again, card.due.plusDays(1)))
+      val (updated, _) = scheduler.review(card, Review(Rating.Again, card.due.plus(1.day)))
       assert(updated.stability >= minStability)
       card = updated
     }
@@ -391,7 +392,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c1, _) = scheduler.review(card, Review(Rating.Hard, card.due))
     assert(c1.state == State.Learning)
 
-    val intervalMs = ChronoUnit.MILLIS.between(initialDue, c1.due)
+    val intervalMs = between(initialDue, c1.due).toMillis
     val expectedMs = (firstStep * 1.5).toMillis
     assert(math.abs(intervalMs - expectedMs) < 1000)
   }
@@ -416,7 +417,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     assert(c2.state == State.Learning)
     assert(c2.step == 1)
 
-    val intervalMs = ChronoUnit.MILLIS.between(dueAfterFirst, dueAfterSecond)
+    val intervalMs = between(dueAfterFirst, dueAfterSecond).toMillis
     val expectedMs = secondStep.toMillis
     assert(math.abs(intervalMs - expectedMs) < 1000)
   }
@@ -433,7 +434,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c2, _) = scheduler.review(c1, Review(Rating.Again, c1.due))
     assert(c2.state == State.Relearning)
 
-    val nextReviewOneDayLate = c2.due.plusDays(1)
+    val nextReviewOneDayLate = c2.due.plus(1.day)
     val (c3, _) = scheduler.review(c2, Review(Rating.Good, nextReviewOneDayLate))
     assert(c3.state == State.Review)
   }
@@ -455,7 +456,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     assert(c3.state == State.Relearning)
     assert(c3.step == 0)
 
-    val intervalMs = ChronoUnit.MILLIS.between(prevDue, c3.due)
+    val intervalMs = between(prevDue, c3.due).toMillis
     val expectedMs = (firstStep * 1.5).toMillis
     assert(math.abs(intervalMs - expectedMs) < 1000)
   }
@@ -478,7 +479,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     assert(c3.state == State.Relearning)
     assert(c3.step == 0)
 
-    val intervalMs = ChronoUnit.MILLIS.between(prevDue, c3.due)
+    val intervalMs = between(prevDue, c3.due).toMillis
     val expectedMs = ((firstStep + secondStep) / 2.0).toMillis
     assert(math.abs(intervalMs - expectedMs) < 1000)
 
@@ -491,7 +492,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     assert(c5.state == State.Relearning)
     assert(c5.step == 1)
 
-    val intervalMs2 = ChronoUnit.MILLIS.between(prevDue2, c5.due)
+    val intervalMs2 = between(prevDue2, c5.due).toMillis
     val expectedMs2 = secondStep.toMillis
     assert(math.abs(intervalMs2 - expectedMs2) < 1000)
 
@@ -499,7 +500,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     assert(c6.state == State.Review)
   }
 
-  private def reviewToReviewState(scheduler: Scheduler, startTime: OffsetDateTime): Card = {
+  private def reviewToReviewState(scheduler: Scheduler, startTime: Instant): Card = {
     var card = Card()
     val (c1, _) = scheduler.review(card, Review(Rating.Good, startTime))
     val (c2, _) = scheduler.review(c1, Review(Rating.Good, c1.due))
@@ -507,25 +508,25 @@ class PyFsrsBasicSuite extends AnyFunSuite {
   }
 
   test("fuzz deterministic with same seed") {
-    val startTime = OffsetDateTime.now(ZoneOffset.UTC)
+    val startTime = Instant.now()
 
     val scheduler1 = Scheduler(Parameters(), new Random(42))
     val c1 = reviewToReviewState(scheduler1, startTime)
     val prevDue1 = c1.due
     val (c1After, _) = scheduler1.review(c1, Review(Rating.Good, c1.due))
-    val interval1 = ChronoUnit.DAYS.between(prevDue1, c1After.due)
+    val interval1 = between(prevDue1, c1After.due).toDays
 
     val scheduler2 = Scheduler(Parameters(), new Random(42))
     val c2 = reviewToReviewState(scheduler2, startTime)
     val prevDue2 = c2.due
     val (c2After, _) = scheduler2.review(c2, Review(Rating.Good, c2.due))
-    val interval2 = ChronoUnit.DAYS.between(prevDue2, c2After.due)
+    val interval2 = between(prevDue2, c2After.due).toDays
 
     assert(interval1 == interval2)
   }
 
   test("fuzz different with different seeds") {
-    val startTime = OffsetDateTime.now(ZoneOffset.UTC)
+    val startTime = Instant.now()
     val intervals = scala.collection.mutable.ListBuffer[Long]()
 
     for (seed <- List(42L, 12345L, 99999L)) {
@@ -533,14 +534,14 @@ class PyFsrsBasicSuite extends AnyFunSuite {
       val c = reviewToReviewState(scheduler, startTime)
       val prevDue = c.due
       val (cAfter, _) = scheduler.review(c, Review(Rating.Good, c.due))
-      intervals += ChronoUnit.DAYS.between(prevDue, cAfter.due)
+      intervals += between(prevDue, cAfter.due).toDays
     }
 
     assert(intervals.toSet.size > 1)
   }
 
   test("fuzz interval within bounds") {
-    val startTime = OffsetDateTime.now(ZoneOffset.UTC)
+    val startTime = Instant.now()
     val noFuzzScheduler = Scheduler(Parameters(withFuzzing = false))
 
     // Get to Review state without fuzzing, then measure unfuzzed third-review interval
@@ -548,7 +549,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c2, _) = noFuzzScheduler.review(c1, Review(Rating.Good, c1.due))
     assert(c2.state == State.Review)
     val (c3, _) = noFuzzScheduler.review(c2, Review(Rating.Good, c2.due))
-    val unfuzzedInterval = ChronoUnit.DAYS.between(c3.lastReview.get, c3.due)
+    val unfuzzedInterval = between(c3.lastReview.get, c3.due).toDays
 
     // Calculate expected fuzz range
     def calcFuzzDelta(intervalDays: Int): Double = {
@@ -566,7 +567,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
       val fuzzScheduler = Scheduler(Parameters(), new Random(seed))
       // Use the unfuzzed c2 state but review with the fuzz scheduler
       val (fc3, _) = fuzzScheduler.review(c2, Review(Rating.Good, c2.due))
-      val fuzzedInterval = ChronoUnit.DAYS.between(fc3.lastReview.get, fc3.due)
+      val fuzzedInterval = between(fc3.lastReview.get, fc3.due).toDays
 
       assert(fuzzedInterval >= minExpected, s"seed=$seed: fuzzed=$fuzzedInterval < minExpected=$minExpected")
       assert(fuzzedInterval <= maxExpected, s"seed=$seed: fuzzed=$fuzzedInterval > maxExpected=$maxExpected")
@@ -579,7 +580,7 @@ class PyFsrsBasicSuite extends AnyFunSuite {
 
     var c1 = Card()
     var c2 = Card()
-    val startTime = OffsetDateTime.now(ZoneOffset.UTC)
+    val startTime = Instant.now()
 
     val (c1a, _) = scheduler1.review(c1, Review(Rating.Good, startTime))
     val (c2a, _) = scheduler2.review(c2, Review(Rating.Good, startTime))
@@ -589,8 +590,8 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val (c1b, _) = scheduler1.review(c1a, Review(Rating.Good, c1a.due))
     val (c2b, _) = scheduler2.review(c2a, Review(Rating.Good, c2a.due))
 
-    val interval1 = ChronoUnit.DAYS.between(c1b.lastReview.get, c1b.due)
-    val interval2 = ChronoUnit.DAYS.between(c2b.lastReview.get, c2b.due)
+    val interval1 = between(c1b.lastReview.get, c1b.due).toDays
+    val interval2 = between(c2b.lastReview.get, c2b.due).toDays
 
     if (interval1 < 3) {
       assert(interval1 == interval2)

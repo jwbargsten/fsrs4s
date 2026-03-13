@@ -4,13 +4,14 @@ import org.scalatest.funsuite.AnyFunSuite
 import org.bargsten.fsrs.Rating.Easy
 import org.bargsten.fsrs.{Card, Parameters, Rating, Review, Scheduler, State}
 
-import java.time.{Clock, Instant, OffsetDateTime, ZoneOffset}
-import java.time.temporal.ChronoUnit
+import org.bargsten.fsrs.util.*
+
+import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 
 class SchedulerSuite extends AnyFunSuite {
-  val now = OffsetDateTime.of(2024, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC)
-  given Clock = Clock.fixed(now.toInstant, ZoneOffset.UTC)
+  val now = Instant.parse("2024-01-01T12:00:00Z")
+  given Clock = Clock.fixed(now, ZoneOffset.UTC)
   val params = Parameters(withFuzzing = false)
   val scheduler = new Scheduler(params)
 
@@ -43,7 +44,7 @@ class SchedulerSuite extends AnyFunSuite {
     assert(c1.state == State.Learning)
     assert(c1.step == 1)
 
-    val (c2, _) = scheduler.review(c1, Review(Rating.Good, now.plusMinutes(10)))
+    val (c2, _) = scheduler.review(c1, Review(Rating.Good, now.plus(10.minutes)))
     assert(c2.state == State.Review)
   }
 
@@ -52,7 +53,7 @@ class SchedulerSuite extends AnyFunSuite {
     val (c1, _) = scheduler.review(card, Review(Rating.Good, now))
     assert(c1.step == 1)
 
-    val (c2, _) = scheduler.review(c1, Review(Rating.Again, now.plusMinutes(10)))
+    val (c2, _) = scheduler.review(c1, Review(Rating.Again, now.plus(10.minutes)))
     assert(c2.step == 0)
     assert(c2.state == State.Learning)
   }
@@ -62,7 +63,7 @@ class SchedulerSuite extends AnyFunSuite {
       state = State.Review,
       stability = 10.0,
       difficulty = 5.0,
-      lastReview = Some(now.minusDays(10))
+      lastReview = Some(now.minus(10.days))
     )
     val (updated, _) = scheduler.review(reviewCard, Review(Rating.Again, now))
 
@@ -75,7 +76,7 @@ class SchedulerSuite extends AnyFunSuite {
       state = State.Review,
       stability = 10.0,
       difficulty = 5.0,
-      lastReview = Some(now.minusDays(10))
+      lastReview = Some(now.minus(10.days))
     )
     val review = Review(Rating.Good, now)
     val (updated, _) = scheduler.review(reviewCard, review)
@@ -90,7 +91,7 @@ class SchedulerSuite extends AnyFunSuite {
       stability = 5.0,
       difficulty = 5.0,
       step = 0,
-      lastReview = Some(now.minusMinutes(10))
+      lastReview = Some(now.minus(10.minutes))
     )
     val review = Review(Rating.Good, now)
     val (updated, _) = scheduler.review(relearningCard, review)
@@ -103,7 +104,7 @@ class SchedulerSuite extends AnyFunSuite {
       state = State.Review,
       stability = 10.0,
       difficulty = 5.0,
-      lastReview = Some(now.minusDays(10))
+      lastReview = Some(now.minus(10.days))
     )
     val review = Review(Rating.Good, now)
     val (updated, _) = scheduler.review(reviewCard, review)
@@ -115,7 +116,7 @@ class SchedulerSuite extends AnyFunSuite {
       state = State.Review,
       stability = 10.0,
       difficulty = 5.0,
-      lastReview = Some(now.minusDays(10))
+      lastReview = Some(now.minus(10.days))
     )
     val review = Review(Rating.Easy, now)
     val (updated, _) = scheduler.review(reviewCard, review)
@@ -127,7 +128,7 @@ class SchedulerSuite extends AnyFunSuite {
       state = State.Review,
       stability = 10.0,
       difficulty = 5.0,
-      lastReview = Some(now.minusDays(10))
+      lastReview = Some(now.minus(10.days))
     )
     val review = Review(Rating.Again, now)
     val (updated, _) = scheduler.review(reviewCard, review)
@@ -162,7 +163,7 @@ class SchedulerSuite extends AnyFunSuite {
   }
 
   test("retrievability with zero stability returns 0") {
-    val card = Card(lastReview = Some(now.minusDays(5)), stability = 0.0)
+    val card = Card(lastReview = Some(now.minus(5.days)), stability = 0.0)
     assert(scheduler.calcRetrievability(card, now) == 0.0)
   }
 
@@ -186,13 +187,13 @@ class SchedulerSuite extends AnyFunSuite {
     val pythonScheduler = new Scheduler(pythonParams)
 
     var card = Card()
-    var reviewTime = OffsetDateTime.of(2022, 11, 29, 12, 30, 0, 0, ZoneOffset.UTC)
+    var reviewTime = Instant.parse("2022-11-29T12:30:00Z")
     val intervals = scala.collection.mutable.ListBuffer[Long]()
 
     for (rating <- testRatings) {
       val review = Review(rating, reviewTime)
       val (updated, _) = pythonScheduler.review(card, review)
-      val intervalDays = ChronoUnit.DAYS.between(updated.lastReview.get, updated.due)
+      val intervalDays = between(updated.lastReview.get, updated.due).toDays
       intervals += intervalDays
       reviewTime = updated.due
       card = updated
@@ -209,10 +210,10 @@ class SchedulerSuite extends AnyFunSuite {
     val pythonScheduler = new Scheduler(pythonParams)
 
     var card = Card()
-    var reviewTime = OffsetDateTime.of(2022, 11, 29, 12, 30, 0, 0, ZoneOffset.UTC)
+    var reviewTime = Instant.parse("2022-11-29T12:30:00Z")
 
     for ((rating, ivl) <- ratings.zip(ivlHistory)) {
-      reviewTime = reviewTime.plusDays(ivl)
+      reviewTime = reviewTime.plus(ivl.days)
       val review = Review(rating, reviewTime)
       val (updated, _) = pythonScheduler.review(card, review)
       card = updated

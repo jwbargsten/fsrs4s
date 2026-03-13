@@ -2,7 +2,7 @@ package org.bargsten.fsrs
 
 import org.bargsten.fsrs.util.{between, cond}
 
-import java.time.{Clock, OffsetDateTime}
+import java.time.{Clock, Instant}
 import scala.concurrent.duration.*
 import scala.util.Random
 
@@ -13,7 +13,7 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
   private val factor = Math.pow(0.9, 1 / decay) - 1
   private val minStability = 0.001
 
-  def calcRetrievability(card: Card, now: OffsetDateTime = OffsetDateTime.now(clock)): Double =
+  def calcRetrievability(card: Card, now: Instant = Instant.now(clock)): Double =
     if (card.lastReview.isEmpty || card.stability <= 0.0) {
       0.0
     } else {

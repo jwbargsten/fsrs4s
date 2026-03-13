@@ -24,3 +24,6 @@ snippets:
 
 run-example:
 	cd example && scala-cli run .
+
+publish-local: dist
+	sbt publishLocal

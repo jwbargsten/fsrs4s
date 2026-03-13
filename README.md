@@ -12,9 +12,9 @@ Scala interface.
 <!-- include example/project.scala::dependencies -->
 ```scala
 // Scala CLI
-//> using dep org.bargsten::fsrs4s:0.2.0
+//> using dep org.bargsten::fsrs4s:0.3.0
 // sbt
-// "org.bargsten" %% "fsrs4s" % "0.2.0"
+// "org.bargsten" %% "fsrs4s" % "0.3.0"
 ```
 <!-- endinclude -->
 
@@ -34,8 +34,8 @@ def main() =
 
   // Review a card
   val (updatedCard, reviewLog) = scheduler.review(card, Rating.Good)
-  // datetimes are in OffsetDateTime(UTC)
-  val due = updatedCard.due.atZoneSameInstant(ZoneId.of("Europe/Amsterdam"))
+  // datetimes are Instant (UTC)
+  val due = updatedCard.due.atZone(ZoneId.of("Europe/Amsterdam"))
 
   println(s"Next review is scheduled at: ${due}")
 ```

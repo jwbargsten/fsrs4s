@@ -2,7 +2,7 @@ package org.bargsten.fsrs
 
 import org.bargsten.fsrs.util.between
 
-import java.time.{OffsetDateTime, Period, ZoneOffset}
+import java.time.{Instant, Period}
 import java.util.UUID
 import scala.concurrent.duration.*
 
@@ -45,10 +45,10 @@ object CardId {
 
 case class Review(
     rating: Rating,
-    reviewedAt: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC),
+    reviewedAt: Instant = Instant.now(),
     reviewDuration: Option[Duration] = None
 ) {
-  def daysSinceLastReview(lastReview: Option[OffsetDateTime]): Option[Days] =
+  def daysSinceLastReview(lastReview: Option[Instant]): Option[Days] =
     lastReview.map(between(_, reviewedAt)).map(Days.apply)
 }
 
@@ -72,7 +72,7 @@ object Rating {
 case class ReviewLogEntry(
     cardId: CardId,
     rating: Rating,
-    reviewedAt: OffsetDateTime,
+    reviewedAt: Instant,
     duration: Option[Duration]
 )
 object ReviewLogEntry {
@@ -83,12 +83,12 @@ object ReviewLogEntry {
 case class Card(
     id: CardId = CardId.generate(),
     state: State = State.Learning,
-    due: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC),
+    due: Instant = Instant.now(),
     stability: Double = 0.0,
     difficulty: Double = 0.0,
     step: Int = 0,
-    lastReview: Option[OffsetDateTime] = None,
-    firstReview: Option[OffsetDateTime] = None
+    lastReview: Option[Instant] = None,
+    firstReview: Option[Instant] = None
 ) {
   lazy val isNew: Boolean = lastReview.isEmpty
 }
