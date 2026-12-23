@@ -4,7 +4,7 @@ val vCats = "2.13.0"
 ThisBuild / organization := "org.bargsten"
 ThisBuild / organizationName := "Joachim Bargsten"
 
-ThisBuild / version := "0.3.1"
+ThisBuild / version := "0.4.0"
 
 lazy val root = project
   .in(file("."))

@@ -1,9 +1,9 @@
 //> using scala 3.8.1
 // :snx dependencies
 // Scala CLI
-//> using dep org.bargsten::fsrs4s:0.3.1
+//> using dep org.bargsten::fsrs4s:0.4.0
 // sbt
-// "org.bargsten" %% "fsrs4s" % "0.3.1"
+// "org.bargsten" %% "fsrs4s" % "0.4.0"
 // :xns
 //> using repository "ivy2Local"
 //> using repository "m2Local"
