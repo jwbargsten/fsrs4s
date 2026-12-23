@@ -12,9 +12,9 @@ Scala interface.
 <!-- include example/project.scala::dependencies -->
 ```scala
 // Scala CLI
-//> using dep org.bargsten::fsrs4s:0.3.0
+//> using dep org.bargsten::fsrs4s:0.3.1
 // sbt
-// "org.bargsten" %% "fsrs4s" % "0.3.0"
+// "org.bargsten" %% "fsrs4s" % "0.3.1"
 ```
 <!-- endinclude -->
 

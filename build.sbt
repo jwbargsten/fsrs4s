@@ -1,4 +1,4 @@
-val scalacVersion = "3.3.7"
+val scalacVersion = "3.3.9"
 val catsVersion = "2.12.0"
 val scodecBitsVersion = "1.2.1"
 val munitVersion = "1.0.2"
@@ -7,7 +7,7 @@ val circeVersion = "0.14.10"
 val vdoobie = "1.0.0-RC11"
 val vhikari = "7.0.2"
 val vflyway = "12.0.0"
-val vCats = "2.12.0"
+val vCats = "2.13.0"
 val vzioInteropCats = "23.1.0.13"
 val vzio = "2.1.24"
 val vziojson = "0.7.44"
@@ -16,7 +16,7 @@ val vziologging = "2.5.3"
 ThisBuild / organization := "org.bargsten"
 ThisBuild / organizationName := "Joachim Bargsten"
 
-ThisBuild / version := "0.3.0"
+ThisBuild / version := "0.3.1"
 
 lazy val root = project
   .in(file("."))
@@ -33,8 +33,7 @@ lazy val core = project
     scalaVersion := scalacVersion,
     libraryDependencies ++= Seq(
       "org.typelevel" %% "cats-core" % vCats,
-      "org.scalatest" %% "scalatest" % "3.2.19" % "test",
-      "com.typesafe.scala-logging" %% "scala-logging" % "3.9.6",
+      "org.scalatest" %% "scalatest" % "3.2.20" % "test",
     )
   )
 
