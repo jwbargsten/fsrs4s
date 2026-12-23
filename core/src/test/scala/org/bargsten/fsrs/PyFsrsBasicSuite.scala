@@ -562,15 +562,15 @@ class PyFsrsBasicSuite extends AnyFunSuite {
     val minExpected = math.max(2, math.round(unfuzzedInterval - delta).toInt)
     val maxExpected = math.round(unfuzzedInterval + delta).toInt
 
-    // For each seed, build same card state without fuzzing, then fuzz just the third review
-    for (seed <- 0L until 100L) {
-      val fuzzScheduler = Scheduler(Parameters(), new Random(seed))
+    // Seeds 0-99 all yield nearly the same first draw, so draw repeatedly from one generator
+    val fuzzScheduler = Scheduler(Parameters(), new Random(42))
+    for (draw <- 0 until 1000) {
       // Use the unfuzzed c2 state but review with the fuzz scheduler
       val (fc3, _) = fuzzScheduler.review(c2, Review(Rating.Good, c2.due))
       val fuzzedInterval = between(fc3.lastReview.get, fc3.due).toDays
 
-      assert(fuzzedInterval >= minExpected, s"seed=$seed: fuzzed=$fuzzedInterval < minExpected=$minExpected")
-      assert(fuzzedInterval <= maxExpected, s"seed=$seed: fuzzed=$fuzzedInterval > maxExpected=$maxExpected")
+      assert(fuzzedInterval >= minExpected, s"draw=$draw: fuzzed=$fuzzedInterval < minExpected=$minExpected")
+      assert(fuzzedInterval <= maxExpected, s"draw=$draw: fuzzed=$fuzzedInterval > maxExpected=$maxExpected")
     }
   }
 

@@ -8,6 +8,7 @@ import org.bargsten.fsrs.util.*
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
+import scala.util.Random
 
 class SchedulerSuite extends AnyFunSuite {
   val now = Instant.parse("2024-01-01T12:00:00Z")
@@ -242,5 +243,88 @@ class SchedulerSuite extends AnyFunSuite {
     val atUpper = Parameters.upperBounds
     new Scheduler(Parameters(weights = atLower, withFuzzing = false))
     new Scheduler(Parameters(weights = atUpper, withFuzzing = false))
+  }
+
+  private def intervalDays(card: Card): Long = between(card.lastReview.get, card.due).toDays
+
+  test("same-day Hard does not decrease stability") {
+    val noSteps = Scheduler(params.copy(learningSteps = List.empty))
+    val (c1, _) = noSteps.review(Card(), Review(Rating.Good, now))
+    val (c2, _) = noSteps.review(c1, Review(Rating.Hard, now.plus(1.minute)))
+    assert(c2.stability == c1.stability)
+  }
+
+  test("fuzzed intervals cover exactly the fuzz range") {
+    val rng = new Random(42)
+    for ((interval, min, max) <- List((3, 2, 4), (10, 8, 12), (30, 27, 33), (100, 93, 107))) {
+      val weights = Parameters.defaultWeights.updated(3, interval.toDouble)
+      val fuzzing = Scheduler(Parameters(weights = weights), rng)
+      val days = List.fill(2000)(intervalDays(fuzzing.review(Card(), Review(Rating.Easy, now))._1)).toSet
+      assert(days == (min.toLong to max.toLong).toSet)
+    }
+  }
+
+  test("review by rating uses the given clock") {
+    val (updated, log) = scheduler.review(Card(), Rating.Good)
+    assert(updated.lastReview.contains(now))
+    assert(log.reviewedAt == now)
+  }
+
+  test("learning card without stability is initialized despite lastReview") {
+    val (fresh, _) = scheduler.review(Card(), Review(Rating.Good, now))
+    for (last <- List(now.minus(1.minute), now.minus(10.days))) {
+      val (updated, _) = scheduler.review(Card(lastReview = Some(last)), Review(Rating.Good, now))
+      assert(updated.stability == fresh.stability)
+      assert(updated.difficulty == fresh.difficulty)
+    }
+  }
+
+  test("review and relearning cards without stability or difficulty are rejected") {
+    for {
+      state <- List(State.Review, State.Relearning)
+      card <- List(
+        Card(state = state),
+        Card(state = state, stability = 5.0),
+        Card(state = state, difficulty = 5.0)
+      )
+    } assertThrows[IllegalArgumentException](scheduler.review(card, Review(Rating.Good, now)))
+  }
+
+  test("learning card keeps its stability without lastReview") {
+    val (updated, _) = scheduler.review(Card(stability = 50.0, difficulty = 5.0), Review(Rating.Good, now))
+    assert(updated.stability > 50.0)
+  }
+
+  test("low retention is capped at the maximum interval") {
+    val card =
+      Card(state = State.Review, stability = 1000.0, difficulty = 5.0, lastReview = Some(now.minus(10.days)))
+    val (updated, _) = Scheduler(params.copy(desiredRetention = 0.1)).review(card, Review(Rating.Good, now))
+    assert(intervalDays(updated) == 36500)
+  }
+
+  test("interval ties round to even like Python") {
+    for ((stability, expected) <- List((2.5, 2), (3.5, 4))) {
+      val weights = Parameters.defaultWeights.updated(3, stability)
+      val (updated, _) = Scheduler(params.copy(weights = weights)).review(Card(), Review(Rating.Easy, now))
+      assert(intervalDays(updated) == expected)
+    }
+  }
+
+  test("invalid parameters are rejected") {
+    for (retention <- List(0.0, -0.1, 1.1, Double.NaN))
+      assertThrows[IllegalArgumentException](Parameters(desiredRetention = retention))
+    for (days <- List(0, -1, 106752))
+      assertThrows[IllegalArgumentException](Parameters(maximumInterval = Days(days)))
+    val error = intercept[IllegalArgumentException] {
+      Parameters(weights = Parameters.defaultWeights.updated(8, Double.NaN))
+    }
+    assert(error.getMessage.contains("weights(8) = NaN"))
+  }
+
+  test("largest maximum interval is schedulable") {
+    val card =
+      Card(state = State.Review, stability = 1e6, difficulty = 5.0, lastReview = Some(now.minus(10.days)))
+    val longest = Scheduler(Parameters(maximumInterval = Days(106751)))
+    assert(intervalDays(longest.review(card, Review(Rating.Good, now))._1) <= 106751)
   }
 }

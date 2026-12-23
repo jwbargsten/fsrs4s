@@ -21,10 +21,12 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
       Math.pow(1 + factor * elapsedDays / card.stability, decay)
     }
 
+  private def hasMemoryState(card: Card): Boolean = card.stability > 0 && card.difficulty > 0
+
   private def updateStabilityDifficulty(review: Review)(card: Card): Card = {
     val rating = review.rating
     val daysSinceLastReview = review.daysSinceLastReview(card.lastReview)
-    if (card.isNew) {
+    if (!hasMemoryState(card)) {
       card.copy(
         stability = initStability(rating),
         difficulty = initialDifficulty(rating)
@@ -173,12 +175,17 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
     (updatedCard, nextInterval)
   }
 
-  def review(card: Card, rating: Rating): (Card, ReviewLogEntry) = review(card, Review(rating))
+  def review(card: Card, rating: Rating): (Card, ReviewLogEntry) =
+    review(card, Review(rating, Instant.now(clock)))
 
   def review(
       card: Card,
       review: Review
   ): (Card, ReviewLogEntry) = {
+    require(
+      card.state == State.Learning || hasMemoryState(card),
+      s"${card.state} card needs positive stability and difficulty, got ${card.stability} and ${card.difficulty}"
+    )
 
     val (updatedCard, nextInterval) = (card.state match {
       case State.Learning   => reviewLearning(card, review)
@@ -217,7 +224,7 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
 
     val (minIvl, maxIvl) = getFuzzRange(intervalDays)
     val fuzzedDays = math.min(
-      math.round(rng.nextDouble() * (maxIvl - minIvl + 1) + minIvl).toInt,
+      math.floor(rng.nextDouble() * (maxIvl - minIvl + 1) + minIvl).toInt,
       p.maximumInterval.unwrap
     )
     Days(fuzzedDays).toDuration
@@ -236,7 +243,7 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
 
   private def calcNextInterval(stability: Double): Days = {
     val newInterval = stability / factor * (math.pow(p.desiredRetention, 1 / decay) - 1)
-    Days(math.min(math.max(newInterval.round.toInt, 1), p.maximumInterval.unwrap))
+    Days(math.min(math.max(math.rint(newInterval), 1), p.maximumInterval.unwrap).toInt)
   }
 
   private def nextDifficulty(difficulty: Double, rating: Rating) = {
@@ -257,7 +264,7 @@ class Scheduler(p: Parameters = Parameters(), rng: Random = Random())(using
   private def shortTermStability(stability: Double, rating: Rating) = {
     var increase =
       math.exp(p.weights(17) * (rating.value - 3 + p.weights(18))) * math.pow(stability, -p.weights(19))
-    if (Set(Rating.Good, Rating.Easy).contains(rating)) {
+    if (rating.isPositive) {
       increase = math.max(increase, 1.0)
     }
     clampStability(stability * increase)

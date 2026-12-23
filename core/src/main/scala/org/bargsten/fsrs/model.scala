@@ -101,7 +101,17 @@ case class Parameters(
     maximumInterval: Days = Days(36500),
     withFuzzing: Boolean = true
 ) {
-  require(Parameters.validate(weights).isRight, "weights are not valid")
+  Parameters.validate(weights).left.foreach { errors =>
+    throw new IllegalArgumentException(errors.mkString("invalid weights: ", ", ", ""))
+  }
+  require(
+    desiredRetention > 0 && desiredRetention <= 1,
+    s"desiredRetention = $desiredRetention out of bounds (0, 1]"
+  )
+  require(
+    maximumInterval >= Days.One && maximumInterval <= Parameters.longestInterval,
+    s"maximumInterval = $maximumInterval out of bounds [1, ${Parameters.longestInterval}]"
+  )
 }
 case class FuzzRange(start: Double, end: Double, factor: Double)
 
@@ -146,6 +156,9 @@ object Parameters {
     FuzzRange(7.0, 20.0, 0.1),
     FuzzRange(20.0, Double.PositiveInfinity, 0.05)
   )
+
+  // scala.concurrent.duration.Duration is limited to 2^63-1 ns
+  private[fsrs] val longestInterval: Days = Days(106751)
 
   private[fsrs] val stabilityMin = 0.001
   private[fsrs] val stabilityMax = 100.0
@@ -205,7 +218,7 @@ object Parameters {
     else
       for ((w, i) <- weights.zipWithIndex) {
         val (lo, hi) = (lowerBounds(i), upperBounds(i))
-        if (w < lo || w > hi)
+        if (!(w >= lo && w <= hi))
           errors += s"weights($i) = $w out of bounds ($lo, $hi)"
       }
     if (errors.isEmpty) Right(()) else Left(errors.toList)
