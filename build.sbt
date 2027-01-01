@@ -10,8 +10,9 @@ lazy val root = project
   .in(file("."))
   .aggregate(core)
   .settings(
-  scalaVersion := scalacVersion,
-      publish / skip := true
+    scalaVersion := scalacVersion,
+    publish / skip := true,
+    sonaDeploymentName := (core / sonaDeploymentName).value
   )
 
 lazy val core = project
